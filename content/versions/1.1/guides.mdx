@@ -1279,6 +1279,34 @@ IDs remain scoped to that company too ([3.2](/docs/spec#oauth-server),
 [5.1](/docs/spec#user-ids)). Signed-out conversations use only the Session header and need no
 access token.
 
+### Apps on a hosted platform {#company-platform-apps}
+
+On a hosted commerce platform, the platform usually writes each storefront's `poppy.json`, and the
+merchant can't edit it. A merchant who installs an app that runs a company agent, such as a support
+or sizing assistant, then has no way to list it. A platform can let installed apps add an entry,
+starting with a small first step:
+
+- Let an app the merchant installed register one `poppy` entry in `agent.protocols` for that
+  storefront, with its `endpoint` and `description`, and `access` set to `session`. The platform
+  keeps writing the rest of the file.
+- Show the merchant the exact `description` and publish it only after the merchant approves it.
+  Personal agents choose between entries by their descriptions
+  ([8.1](/docs/spec#conversation-protocols)), so the text should say what the app's agent can help
+  with at that store, rather than describe the app.
+- Show `organization.name` on the same screen and let the merchant correct it. The name a platform
+  has on file isn't always the company's name.
+- Remove the entry when the merchant uninstalls the app or turns its agent off.
+
+Signed-out conversations need only the Session header ([5.2](/docs/spec#session-header)), so this
+step doesn't change the platform's issuer: it issues no tokens for the app's endpoint. The app
+verifies the Session header with the company's identifier as the audience
+([5.3](/docs/spec#session-verification)), not its own endpoint. Signed-in access, such as to
+orders, can follow later, with the issuer issuing tokens for the app's endpoint as
+[A conversation endpoint at another provider](#company-conversation-provider) describes.
+
+Platforms set their own policies on what apps can publish. This is one shape that keeps the
+merchant in control of what personal agents read about their store.
+
 ### Offering personal agents less {#company-agent-issuer}
 
 A company can offer personal agents less than its other OAuth clients get without a second issuer:
