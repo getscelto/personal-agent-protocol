@@ -1300,8 +1300,11 @@ starting with a small first step:
 Signed-out conversations need only the Session header ([5.2](/docs/spec#session-header)), so this
 step doesn't change the platform's issuer: it issues no tokens for the app's endpoint. The app
 verifies the Session header with the company's identifier as the audience
-([5.3](/docs/spec#session-verification)), not its own endpoint. Signed-in access, such as to
-orders, can follow later, with the issuer issuing tokens for the app's endpoint as
+([5.3](/docs/spec#session-verification)), not its own endpoint. When the company has an issuer,
+the identifier is the issuer, not the storefront's domain ([3.2](/docs/spec#oauth-server)). The
+platform can give the app the identifier when it registers the entry, or the app discovers it as
+3.2 describes. Either way, the app checks it again when the company's issuer changes. Signed-in
+access, such as to orders, can follow later, with the issuer issuing tokens for the app's endpoint as
 [A conversation endpoint at another provider](#company-conversation-provider) describes.
 
 Platforms set their own policies on what apps can publish. This is one shape that keeps the
