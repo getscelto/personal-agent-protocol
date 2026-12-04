@@ -43,6 +43,7 @@ export const RESOURCE_IDS = [
     "session.delegation-iss",
     "session.delegation-kid",
     "session.claims",
+    "session.jti",
     "session.aud",
     "session.htm",
     "session.htu",
@@ -297,6 +298,12 @@ export async function checkResources(ctx: Context, r: Recorder): Promise<void> {
             { sid: randomId(16), extra: { sub: undefined } },
             "for a new Session, with a Session JWT that has no sub",
             "The endpoint started a Session without a User ID. Check every claim 5.2 requires before creating a Session (5.3).",
+        ],
+        [
+            "session.jti",
+            { sid: randomId(16), extra: { jti: undefined } },
+            "for a new Session, with a Session JWT that has no jti",
+            "The endpoint accepted a Session JWT without jti. 5.2 requires every claim except agent_id, and ath when there's no access token; check them all, not only the ones the endpoint uses.",
         ],
         [
             "session.aud",

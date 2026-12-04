@@ -87,6 +87,8 @@ export type Flaws = {
     acceptLongDelegation?: boolean;
     // Starts a Session from a Session JWT that's missing required claims.
     acceptMissingClaims?: boolean;
+    // Accepts a Session JWT without jti, though it checks the other claims.
+    acceptMissingJti?: boolean;
     // Ties each Session to the delegated key that started it.
     pinSessionKey?: boolean;
     acceptOtherTyp?: boolean;
@@ -503,7 +505,12 @@ export function fakeCompany(agentDir: string, flaws: Flaws = {}): FetchLike {
         const { header, payload } = token;
         const bad = () => ({ error: invalidSession(), sub: "" });
         const required = ["iss", "aud", "sid", "sub", "htm", "htu", "iat", "jti"];
-        if (!flaws.acceptMissingClaims && required.some((c) => payload[c] === undefined))
+        if (
+            !flaws.acceptMissingClaims &&
+            required.some(
+                (c) => payload[c] === undefined && !(c === "jti" && flaws.acceptMissingJti),
+            )
+        )
             return bad();
         if (header.typ !== "poppy-session+jwt" && !flaws.acceptOtherTyp) return bad();
         if (payload.iss !== clientId()) return bad();

@@ -291,6 +291,7 @@ for (const [flaw, id] of [
     ["acceptOtherDelegationTyp", "session.delegation-typ"],
     ["acceptOtherDelegationIss", "session.delegation-iss"],
     ["ignoreDelegationKid", "session.delegation-kid"],
+    ["acceptMissingJti", "session.jti"],
     ["acceptOtherAud", "session.aud"],
     ["ignoreHtu", "session.htu"],
     ["acceptAthWithoutToken", "session.ath-without-token"],

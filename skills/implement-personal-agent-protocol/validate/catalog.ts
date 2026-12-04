@@ -543,6 +543,12 @@ export const CATALOG: CheckInfo[] = [
         "Verifies the JWT's delegation and signature, as Delegated keys (5.2) describes, then typ and the claims above",
     ),
     foundation(
+        "session.jti",
+        "A resource rejects a Session JWT without jti",
+        "spec#session-verification",
+        "Verifies the JWT's delegation and signature, as Delegated keys (5.2) describes, then typ and the claims above",
+    ),
+    foundation(
         "session.aud",
         "A resource rejects a Session JWT for a different Company identifier",
         "spec#session-verification",
