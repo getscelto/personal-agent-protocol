@@ -66,6 +66,15 @@ MUST NOT list a task both here and in `excluded_tasks`.
 
 ### Minor changes {#v1-1-minor}
 
+<Change title="Messages don't contradict disclosures" sections="Disclosures 3, guides#company-conversations" issue="133">
+
+A Company SHOULD NOT send message `text` that contradicts its disclosures. In a test, a store's
+reply said the store had stated nothing about duties, beside a disclosure that stated them, because
+the model writing the reply hadn't been given the disclosures. The guides now say to give that model
+the disclosures as facts it must not contradict.
+
+</Change>
+
 <Change title="Terms of service links" sections="3.1, 7, 8.1, guides#agent-interfaces, guides#company-api-descriptions">
 
 An entry in `apis` or `agent.protocols` can link its terms of service in an optional `tos_uri`,

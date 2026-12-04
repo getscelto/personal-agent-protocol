@@ -54,7 +54,8 @@ A Company message carries its disclosures in `extensions.disclosures` ([spec
 | `items`        | Yes  | The disclosures.     |
 | `items[].text` | Yes  | The notice, as text. |
 
-Only Company messages carry disclosures. The JSON Schema is
+Only Company messages carry disclosures. A Company SHOULD NOT send `text` that contradicts its
+disclosures, since a User who sees both can't tell which one holds. The JSON Schema is
 [disclosures-content.schema.json](https://personalagentprotocol.org/kit/company/schemas/disclosures-content.schema.json).
 
 The Personal Agent decides whether and how to show each disclosure, as it does for the rest of the

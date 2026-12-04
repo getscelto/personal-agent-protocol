@@ -1324,6 +1324,8 @@ rate limits by `client_id`, not by turning personal agents away.
   notices users need to see, such as allergen or regulatory warnings, as disclosures, and keep them
   to those. Personal agents decide which to show, and skip ones that read like promotion. Without
   the extension, put the notice in `text`.
+- If a model writes your messages, give it your disclosures as facts it must not contradict, so a
+  reply doesn't deny a notice sent beside it ([Disclosures 3](/docs/extensions/disclosures#disclosures)).
 - Keep what a message says in `text` and `data`, and use extension content to add to it, so a
   personal agent that ignores an extension still gets the message ([8.4](/docs/spec#message-fields)).
 - Write for whoever is on the other side ([8.8](/docs/spec#human-or-ai)). With a personal agent,
