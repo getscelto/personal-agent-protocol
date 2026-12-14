@@ -102,6 +102,7 @@ An operation is one action the Company will perform once it's approved:
 | `summary`      | No   | The same terms in plain language, written so the User can decide from it alone: what will happen, to what, and any cost, date, or condition. It MAY use basic Markdown (see "Formatting").                                                                      |
 | `terms`        | Yes  | The terms as a JSON object, for the Personal Agent to check and show the User. The Company defines its keys, as with `message.data` ([spec 8.4](/docs/spec#message-fields)).                                                                                    |
 | `expires_at`   | Yes  | The last time an approval of this revision is accepted ([RFC 3339](https://www.rfc-editor.org/rfc/rfc3339)).                                                                                                                                                    |
+| `confirmation` | No   | Present when the User answers on the Company's own page or in its app (see "Asking the User on the Company's page" in section 4). It can change without a new `revision`.                                                                                       |
 
 Everything that affects the action, such as what it changes, any amount, date, or recipient, or a
 condition for cancelling, MUST be in the revision's `terms`, and in `summary` if present. The
@@ -350,6 +351,192 @@ Company didn't return it, its operation has expired, or the Session can't approv
 with `{"error": "invalid_request"}`. The Personal Agent then has its browser make the request again
 for a new one.
 
+### Asking the User on the Company's page {#confirmation}
+
+A Company MAY have the User answer an operation on the Company's own website or in its app, where
+the Company takes the answer and checks who gives it, instead of relying on the Personal Agent
+(8.1). It SHOULD do this only for operations whose risk or legal requirements call for the User's
+own answer, and use an ordinary approval (5) otherwise. The operation then carries `confirmation`,
+in every interface that returns it. For an order at a store:
+
+```json label="Operation: Company → Personal Agent"
+{
+  "operation_id": "ord_9Fq4",
+  "revision": "1791490800-Tq7Lm2Wx9Rb4",
+  "summary": "Order 2 pairs of Trail Socks (M) for $36.00, shipping included, to pay on Example's checkout page.",
+  "terms": {
+    "items": [{ "sku": "trail-socks-m", "quantity": 2 }],
+    "total": { "amount": "36.00", "currency": "USD" }
+  },
+  "expires_at": "2026-10-08T13:00:00-07:00",
+  "confirmation": {
+    "url": "https://example.com/confirm/ord_9Fq4.Tq7Lm2Wx9Rb4",
+    "summary": "Confirm this order on Example's website.",
+    "status": "pending"
+  }
+}
+```
+
+| Field     | Req. | Description                                                                                                                                                   |
+| --------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`     | No   | The Company's page where the User answers: an HTTPS URL on the Company's domain, specific to this revision. Absent when the Company asks the User in its app. |
+| `summary` | Yes  | What the Company asks the User to do, in short plain language, with the formatting rules of the operation's `summary` (3).                                    |
+| `status`  | Yes  | `pending`, `working`, `done`, `denied`, `failed`, or `expired` (below).                                                                                       |
+| `reason`  | No   | Only with `failed` or `expired`: why the confirmation ended, as a code. Other values are allowed.                                                             |
+| `claims`  | No   | Only with `done`: which claims the Company's check established (below).                                                                                       |
+| `record`  | No   | Only with `done`: a reference to the Company's record of the answer (below).                                                                                  |
+
+**The link.** The Personal Agent MUST show the User `summary`, and `url` if present, with the
+Company's `organization.name` and domain. Before showing `url`, it MUST check its host as for a
+Device Sign-In link ([spec 4.3](/docs/spec#device-sign-in)). It passes `url` to the User unchanged,
+and MUST NOT open or follow it itself, prefill the page, or complete it, including in a browser it
+controls. Opening the link answers nothing by itself. That rule binds only a Personal Agent that
+follows it, so the Company's page MUST NOT treat arrival at the link as the User's answer. The page
+MUST show the revision's `summary` and `terms` from the Company's own record before the User
+answers. How it checks who is answering is up to the Company, and it SHOULD match the risk.
+
+**Status.** `status` is one of these:
+
+- `pending`: the Company is waiting for the answer.
+- `working`: an answer has arrived, and the Company is still checking or recording it.
+- `done`: the Company has the answer it needs. It performs the operation on the Personal Agent's
+  approval (below).
+- `denied`: the answer was no, or the Company didn't accept it.
+- `failed`: the confirmation ended for another reason, given in `reason` if the Company says.
+- `expired`: no answer came in time, at the latest by the revision's `expires_at`.
+
+The last four are final: the confirmation's `status` doesn't change after them. The one `reason`
+defined here is `facts_changed`: the facts behind the revision changed, such as a price, or a
+revised document the terms rest on. A Personal Agent treats a `status` it doesn't recognize as
+`pending`, and a `reason` it doesn't recognize as none.
+
+**Reading the status.** There is no new request. Once it has shown the User the link, the Personal
+Agent sends an approval of the revision (6), with `approver` set to `user`, through the interface
+that returned the operation. Here the Personal Agent doesn't take the User's answer (5): the
+approval names the revision the User is answering on the Company's page, and the Company relies on
+its own record of that answer, not on the approval. After the checks in section 6, the Company
+answers by the status of that revision's confirmation, even once the revision has expired or been
+replaced, except as "One revision" says below:
+
+- `pending` or `working`: it performs nothing, records nothing, and returns the operation,
+  unchanged but for `confirmation`. An API, or `endpoint` on a website, responds with HTTP 403,
+  `error` set to `approval_pending`, the operation in `operation`, and a `Retry-After` header. An MCP
+  tool returns an error result with the same members in `structuredContent`, and in a conversation
+  the Company Agent sends the operation in a later message, as in section 4, when the status
+  changes. This is the one case where a Company answers an approval with the revision it names. The
+  Personal Agent MAY send the approval again, no more often than `Retry-After` if given, and stops
+  at `expires_at`.
+- `done`: it handles the approval as section 6 describes. It MAY return the operation, with its
+  confirmation, where the response has room, such as a JSON body or `structuredContent`.
+- `denied`, `failed`, or `expired`: it declines the approval (6), with the operation and its final
+  confirmation in `operation`. The Personal Agent tells the User the action wasn't performed, and
+  why if `reason` says. After `facts_changed`, it can make the request again without an approval
+  to get the new terms, which have their own revision and confirmation.
+
+```http label="Response while the User hasn't answered: Company → Personal Agent"
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+Retry-After: 10
+
+{
+  "error": "approval_pending",
+  "operation": {
+    "operation_id": "ord_9Fq4",
+    "revision": "1791490800-Tq7Lm2Wx9Rb4",
+    "summary": "Order 2 pairs of Trail Socks (M) for $36.00, shipping included, to pay on Example's checkout page.",
+    "terms": {
+      "items": [{ "sku": "trail-socks-m", "quantity": 2 }],
+      "total": { "amount": "36.00", "currency": "USD" }
+    },
+    "expires_at": "2026-10-08T13:00:00-07:00",
+    "confirmation": {
+      "url": "https://example.com/confirm/ord_9Fq4.Tq7Lm2Wx9Rb4",
+      "summary": "Confirm this order on Example's website.",
+      "status": "pending"
+    }
+  }
+}
+```
+
+Once the User has confirmed, the same approval places the order. Where the Company returns the
+confirmation then, it reads as below, for a page whose check went beyond the store's ordinary
+sign-in. A page that relies on that sign-in lists no claims, because a Personal Agent holding the
+User's session could complete it:
+
+```json label="Confirmation once done: Company → Personal Agent"
+{
+  "url": "https://example.com/confirm/ord_9Fq4.Tq7Lm2Wx9Rb4",
+  "summary": "Confirm this order on Example's website.",
+  "status": "done",
+  "claims": ["person", "intent"],
+  "record": "cnf_7Wd2Kp9Q"
+}
+```
+
+If the price changed before the User confirmed, the Company declines instead:
+
+```http label="Response after a price change: Company → Personal Agent"
+HTTP/1.1 403 Forbidden
+Content-Type: application/json
+
+{
+  "error": "approval_declined",
+  "operation_id": "ord_9Fq4",
+  "revision": "1791490800-Tq7Lm2Wx9Rb4",
+  "reason": "The price changed before you confirmed.",
+  "operation": {
+    "operation_id": "ord_9Fq4",
+    "revision": "1791490800-Tq7Lm2Wx9Rb4",
+    "summary": "Order 2 pairs of Trail Socks (M) for $36.00, shipping included, to pay on Example's checkout page.",
+    "terms": {
+      "items": [{ "sku": "trail-socks-m", "quantity": 2 }],
+      "total": { "amount": "36.00", "currency": "USD" }
+    },
+    "expires_at": "2026-10-08T13:00:00-07:00",
+    "confirmation": {
+      "url": "https://example.com/confirm/ord_9Fq4.Tq7Lm2Wx9Rb4",
+      "summary": "Confirm this order on Example's website.",
+      "status": "failed",
+      "reason": "facts_changed"
+    }
+  }
+}
+```
+
+**One revision.** A confirmation is for one revision, and an answer never carries over to another.
+If the facts behind a revision change before it's performed, the Company MUST NOT perform it on an
+answer given for it, and ends its confirmation as `failed` with `reason` `facts_changed`. If the
+User is still on the Company's page, the page MAY instead show the new revision's `summary` and
+`terms` and take the answer for it in the same visit. The Company then answers the approval of the
+earlier revision with the new one, as check 3 in section 6 says, and the Personal Agent tells the
+User what changed before it approves the new revision.
+
+**Who answers.** The Company decides by its own rules who has to answer and how many answers it
+needs, such as the account holder, the holder of the object the operation acts on, or more than one
+person. The person who answers needn't be the one whose Personal Agent asked, and the Personal
+Agent MUST NOT assume they are. A confirmation's `summary`, `status`, and `reason`, and a decline's
+`reason`, MUST NOT reveal who else was asked or who declined.
+
+**What the check established.** A `done` confirmation MAY list in `claims` which of these the
+Company's check established, as labels:
+
+- `person`: a live person took part, not the Personal Agent and not a replay.
+- `holder`: that person is the one this operation needs: the account holder, or the holder of the
+  object it acts on.
+- `intent`: that person was asked about these terms and gave this answer.
+- `free`: no sign of coercion, coaching, or deception was found.
+
+The Company MUST list only claims it checked by a means the Personal Agent couldn't have completed.
+A claim says what was checked and found, and carries no warranty. `record` is an opaque reference
+to the Company's record behind the answer, with the same characters as the IDs in [spec
+8.2](/docs/spec#conversation-requests) and no personal data. The record stays with the Company. Its
+form, and any evidence behind the claims, are outside this extension.
+
+**The answer, not the outcome.** This step covers the User's answer, not what happens to the action
+after it. `done` means the Company has the answer it needs. Whether the action then takes effect,
+such as a payment that settles later or a third party that still has to decide, is the operation's
+own state (7).
+
 ## 5. Approving an operation {#approval}
 
 When a request returns an operation, the Personal Agent MUST NOT treat the action as done. It either
@@ -370,6 +557,8 @@ For a user approval:
 - The Personal Agent can describe the terms itself, or show the values in `terms`. When the
   operation has a `summary`, the Personal Agent SHOULD show it rather than write its own
   description.
+- When the operation has a `confirmation`, the User answers on the Company's page instead, as
+  section 4 describes, and the Personal Agent doesn't take their answer.
 
 For an agent approval:
 
@@ -570,13 +759,14 @@ action, and respond as the first one that fails says, whatever order it makes th
 If every check passes, the Company performs the action and responds as it would have without
 operations, or declines the approval (below). If check 3 fails, it performs nothing and returns the
 operation with a revision for what the request asks, as in section 4. A Company MUST NOT answer an
-approval with the revision it names, so a Personal Agent never retries the same approval in a loop.
+approval with the revision it names, so a Personal Agent never retries the same approval in a loop,
+except while that revision's confirmation is `pending` or `working` (4).
 
 ### Declining an approval {#declining-approval}
 
 Once the checks pass, a Company MAY decline the approval instead of performing the action, for its
 own reasons, such as `approver`, the account, or its own risk checks. It performs nothing and
-returns no new operation. A decline has these members:
+returns no new revision. A decline has these members:
 
 | Field          | Req. | Description                                                                                                                              |
 | -------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -584,6 +774,7 @@ returns no new operation. A decline has these members:
 | `revision`     | Yes  | The approval's `revision`.                                                                                                               |
 | `reason`       | No   | Why, in short plain language for the User, like the `reason` of a `user_requested` event ([spec 8.10](/docs/spec#direct-conversations)). |
 | `alternative`  | No   | Another way to do the action, as in [spec 9.2](/docs/spec#alternatives), such as a `web` reference where the User can do it themselves.  |
+| `operation`    | No   | Only for an operation with a `confirmation`: the approval's revision, with its final confirmation (4).                                   |
 
 The Company MUST NOT put anything in `reason` that the Session couldn't already see. There are no
 reason codes: the Personal Agent does the same whatever the reason, and codes would invite
@@ -669,9 +860,10 @@ judge risk, and look into an approval with the Personal Agent's operator. A Comp
 4.1](/docs/spec#agent-identity)).
 
 A Company chooses which actions it returns operations for (1). For an action where it wants to see
-the User approve, it doesn't return operations, and has the User confirm on its own website or in
-its app, signed in, the way Direct Sign-In works. This extension doesn't define that step, which
-differs from operations on a website (4): those are approved by the Personal Agent. A Company can
+the User answer, it returns an operation with a `confirmation`, and the User answers on its own
+website or in its app (4). The Company then relies on its own check of who answered, not on the
+Personal Agent's statement, and `claims` and `record` say what that check established. This
+differs from operations on a website (4), which are approved by the Personal Agent. A Company can
 also decline approvals it won't act on, such as agent approvals for an action (6). Accepting only
 `user` approvals still relies on the Personal Agent's statement, and doesn't show that the User
 approved.

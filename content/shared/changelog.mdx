@@ -64,6 +64,24 @@ MUST NOT list a task both here and in `excluded_tasks`.
 
 </Change>
 
+<Change title="Asking the User on the Company's page" sections="Operations 3, Operations 4, Operations 5, Operations 6, Operations 8.1" issue="128">
+
+An operation can carry an optional `confirmation` when the Company wants the User's own answer on
+its website or in its app: a `url` on the Company's domain for that revision and a short `summary`,
+which the Personal Agent shows with the Company's name and domain and never opens, follows,
+prefills, or completes. The Personal Agent reads `status` (`pending`, `working`, `done`, `denied`,
+`failed`, `expired`) by sending its approval through the interface that returned the operation:
+the Company answers `approval_pending` while it waits, performs the action once `done`, and
+declines otherwise, with the final confirmation. A `failed` or `expired` confirmation can give a
+`reason`, such as `facts_changed` when a price or a source document changed, so an answer given for
+the old terms is never used. Who has to answer is the Company's rule, and nothing in a confirmation
+reveals who else was asked. A `done` confirmation can list which `claims` the Company's check
+established (`person`, `holder`, `intent`, `free`) and a `record` reference, with the evidence
+format left outside the extension. Operations 8.1 no longer says the extension doesn't define this
+step.
+
+</Change>
+
 ### Minor changes {#v1-1-minor}
 
 <Change title="Terms of service links" sections="3.1, 7, 8.1, guides#agent-interfaces, guides#company-api-descriptions">
